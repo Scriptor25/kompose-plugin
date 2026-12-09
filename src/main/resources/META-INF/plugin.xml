@@ -36,8 +36,6 @@
         <externalProjectDataService implementation="dev.scriptor.kompose.KomposeProjectDataService"/>
         <externalProjectDataService implementation="dev.scriptor.kompose.KomposeModuleDataService"/>
 
-        <configurationType implementation="dev.scriptor.kompose.KomposeRunConfigurationType"/>
-
         <newProjectWizard.generator implementation="dev.scriptor.kompose.KomposeNewProjectWizard"/>
 
         <postStartupActivity implementation="dev.scriptor.kompose.activity.KomposeProjectOpenActivity"/>

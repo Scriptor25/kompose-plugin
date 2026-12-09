@@ -1,5 +1,6 @@
 package dev.scriptor.kompose
 
+import com.intellij.execution.target.TargetEnvironmentRequest
 import com.intellij.openapi.externalSystem.importing.ProjectResolverPolicy
 import com.intellij.openapi.externalSystem.model.DataNode
 import com.intellij.openapi.externalSystem.model.ExternalSystemException
@@ -24,7 +25,9 @@ class KomposeProjectResolver : ExternalSystemProjectResolver<ExternalSystemExecu
     ): DataNode<ProjectData> {
         listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, "Loading Kompose Project"))
 
-        val model = load(projectPath, settings)
+        val request = createTargetEnvironmentRequest(settings)
+
+        val model = load(projectPath, request)
 
         return model.toNode(id.projectSystemId, projectPath)
     }
@@ -38,10 +41,10 @@ class KomposeProjectResolver : ExternalSystemProjectResolver<ExternalSystemExecu
 
     private fun load(
         projectPath: String,
-        settings: ExternalSystemExecutionSettings?,
+        request: TargetEnvironmentRequest,
     ): KomposeProject {
         val result = targetProcess(
-            settings,
+            request,
             "kompose", ":model",
             workingDirectory = projectPath,
         )

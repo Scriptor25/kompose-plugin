@@ -1,7 +1,7 @@
 package dev.scriptor.kompose
 
-import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.target.EelTargetEnvironmentRequest
 import com.intellij.execution.target.TargetEnvironmentRequest
 import com.intellij.execution.target.TargetProgressIndicator
 import com.intellij.execution.target.TargetedCommandLineBuilder
@@ -15,12 +15,11 @@ import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.externalSystem.util.task.TaskExecutionSpec
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.project.Project
-import com.intellij.platform.eel.provider.utils.EelProcessExecutionResult
+import com.intellij.platform.eel.provider.getEelDescriptor
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.channels.Channels
-import kotlin.io.path.Path
 
 val KomposeSystemId = ProjectSystemId(
     "kompose",
@@ -66,6 +65,20 @@ fun runKomposeTask(
             .withSystemId(KomposeSystemId)
             .build()
     )
+}
+
+fun createTargetEnvironmentRequest(project: Project): TargetEnvironmentRequest {
+    val descriptor = project.getEelDescriptor()
+
+    val configuration = EelTargetEnvironmentRequest.Configuration.create(descriptor)
+
+    return configuration.createEnvironmentRequest(project)
+}
+
+fun createTargetEnvironmentRequest(settings: ExternalSystemExecutionSettings?): TargetEnvironmentRequest {
+    val provider = settings?.getEnvironmentConfigurationProvider()
+    val configuration = provider?.environmentConfiguration
+    return configuration?.createEnvironmentRequest(null) ?: LocalTargetEnvironmentRequest()
 }
 
 private fun readLines(
@@ -118,95 +131,6 @@ private fun readLines(
     }
 }
 
-private val wslUncPattern =
-    Regex("""^[/\\]{2}wsl\.localhost[/\\]([^/\\]+)(?:[/\\](.*))?$""", RegexOption.IGNORE_CASE)
-
-fun <T> maybeWslPath(path: String, t: (distribution: String, path: String) -> T, e: (path: String) -> T): T =
-    when (val match = wslUncPattern.matchEntire(path)) {
-        null -> e(path)
-        else -> {
-            val distribution = match.groupValues[1]
-            val path = "/" + match.groupValues[2]
-                .replace('\\', '/')
-
-            t(distribution, path)
-        }
-    }
-
-fun process(
-    exe: String,
-    vararg args: String,
-    stdout: (String) -> Unit = {},
-    stderr: (String) -> Unit = {},
-    success: () -> Unit = {},
-    failure: (Exception) -> Unit = {},
-    workingDirectory: String,
-): EelProcessExecutionResult {
-    val commandLine = maybeWslPath(
-        workingDirectory,
-        { distribution, path ->
-            System.err.println(
-                "wsl command line: wsl.exe --distribution '$distribution' --cd '$path' --exec '$exe' ${
-                    args.joinToString(
-                        "' '",
-                        "'",
-                        "'",
-                    )
-                }"
-            )
-
-            GeneralCommandLine(
-                "wsl.exe",
-                "--distribution", distribution,
-                "--cd", path,
-                "--exec", exe,
-                *args,
-            )
-        },
-        { path ->
-            GeneralCommandLine(exe, *args)
-                .withWorkingDirectory(Path(path))
-        },
-    )
-
-    val process = try {
-        commandLine.createProcess()
-    } catch (e: Exception) {
-        e.printStackTrace()
-        throw ExternalSystemException("failed to create process $exe [${args.joinToString(", ") { "'$it'" }}]: ${e.message}")
-    }
-
-    val result = run {
-        lateinit var stdoutBytes: ByteArray
-        lateinit var stderrBytes: ByteArray
-
-        val stdoutReader = Thread {
-            stdoutBytes = readLines(process.inputStream, stdout)
-        }.apply { start() }
-        val stderrReader = Thread {
-            stderrBytes = readLines(process.errorStream, stderr)
-        }.apply { start() }
-
-        val exitCode = process.waitFor()
-
-        stdoutReader.join()
-        stderrReader.join()
-
-        EelProcessExecutionResult(
-            exitCode,
-            stdoutBytes,
-            stderrBytes,
-        )
-    }
-
-    if (result.exitCode == 0)
-        success()
-    else
-        failure(ExternalSystemException("$exe [${args.joinToString(", ") { "'$it'" }}] failed with exit code ${result.exitCode}"))
-
-    return result
-}
-
 class KomposeProcessResult(
     val exitCode: Int,
     val stdoutBytes: ByteArray,
@@ -219,7 +143,7 @@ class KomposeProcessResult(
 }
 
 fun targetProcess(
-    settings: ExternalSystemExecutionSettings?,
+    request: TargetEnvironmentRequest,
     exe: String,
     vararg args: String,
     stdout: (String) -> Unit = {},
@@ -228,13 +152,6 @@ fun targetProcess(
     failure: (Exception) -> Unit = {},
     workingDirectory: String,
 ): KomposeProcessResult {
-    val request: TargetEnvironmentRequest =
-        settings
-            ?.getEnvironmentConfigurationProvider()
-            ?.environmentConfiguration
-            ?.createEnvironmentRequest(null)
-            ?: LocalTargetEnvironmentRequest()
-
     val commandLine = TargetedCommandLineBuilder(request).apply {
         setExePath(exe)
         addParameters(args.asList())
