@@ -17,6 +17,11 @@
     <depends>org.jetbrains.kotlin</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <registryKey
+                key="kompose.system.in.process"
+                defaultValue="true"
+                description="Run Kompose external system integration in the IDE process"/>
+
         <projectImportBuilder implementation="dev.scriptor.kompose.KomposeProjectImportBuilder"/>
         <projectImportProvider implementation="dev.scriptor.kompose.KomposeProjectImportProvider"/>
 
@@ -25,6 +30,8 @@
         <externalSystemManager implementation="dev.scriptor.kompose.KomposeManager"/>
 
         <externalSystemUnlinkedProjectAware implementation="dev.scriptor.kompose.KomposeUnlinkedProjectAware"/>
+
+        <externalSystemExecutionAware implementation="dev.scriptor.kompose.KomposeExecutionAware"/>
 
         <externalProjectDataService implementation="dev.scriptor.kompose.KomposeProjectDataService"/>
         <externalProjectDataService implementation="dev.scriptor.kompose.KomposeModuleDataService"/>

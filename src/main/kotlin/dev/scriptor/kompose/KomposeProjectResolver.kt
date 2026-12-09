@@ -9,8 +9,6 @@ import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationEvent
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
 import com.intellij.openapi.externalSystem.service.project.ExternalSystemProjectResolver
-import com.intellij.platform.eel.provider.utils.stderrString
-import com.intellij.platform.eel.provider.utils.stdoutString
 import dev.scriptor.kompose.model.KomposeProject
 import kotlinx.serialization.json.Json
 
@@ -26,7 +24,7 @@ class KomposeProjectResolver : ExternalSystemProjectResolver<ExternalSystemExecu
     ): DataNode<ProjectData> {
         listener.onStatusChange(ExternalSystemTaskNotificationEvent(id, "Loading Kompose Project"))
 
-        val model = load(projectPath)
+        val model = load(projectPath, settings)
 
         return model.toNode(id.projectSystemId, projectPath)
     }
@@ -38,8 +36,12 @@ class KomposeProjectResolver : ExternalSystemProjectResolver<ExternalSystemExecu
         return false
     }
 
-    private fun load(projectPath: String): KomposeProject {
-        val result = process(
+    private fun load(
+        projectPath: String,
+        settings: ExternalSystemExecutionSettings?,
+    ): KomposeProject {
+        val result = targetProcess(
+            settings,
             "kompose", ":model",
             workingDirectory = projectPath,
         )

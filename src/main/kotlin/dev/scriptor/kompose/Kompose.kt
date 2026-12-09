@@ -2,11 +2,18 @@ package dev.scriptor.kompose
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.executors.DefaultRunExecutor
+import com.intellij.execution.target.TargetEnvironmentRequest
+import com.intellij.execution.target.TargetProgressIndicator
+import com.intellij.execution.target.TargetedCommandLineBuilder
+import com.intellij.execution.target.local.LocalTargetEnvironmentRequest
 import com.intellij.openapi.externalSystem.model.ExternalSystemException
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.model.execution.ExternalSystemTaskExecutionSettings
+import com.intellij.openapi.externalSystem.model.settings.ExternalSystemExecutionSettings
+import com.intellij.openapi.externalSystem.service.execution.ExternalSystemExecutionAware.Companion.getEnvironmentConfigurationProvider
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.externalSystem.util.task.TaskExecutionSpec
+import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.platform.eel.provider.utils.EelProcessExecutionResult
 import java.io.ByteArrayOutputStream
@@ -190,6 +197,84 @@ fun process(
             stdoutBytes,
             stderrBytes,
         )
+    }
+
+    if (result.exitCode == 0)
+        success()
+    else
+        failure(ExternalSystemException("$exe [${args.joinToString(", ") { "'$it'" }}] failed with exit code ${result.exitCode}"))
+
+    return result
+}
+
+class KomposeProcessResult(
+    val exitCode: Int,
+    val stdoutBytes: ByteArray,
+    val stderrBytes: ByteArray,
+) {
+    val stdoutString: String
+        get() = stdoutBytes.decodeToString()
+    val stderrString: String
+        get() = stderrBytes.decodeToString()
+}
+
+fun targetProcess(
+    settings: ExternalSystemExecutionSettings?,
+    exe: String,
+    vararg args: String,
+    stdout: (String) -> Unit = {},
+    stderr: (String) -> Unit = {},
+    success: () -> Unit = {},
+    failure: (Exception) -> Unit = {},
+    workingDirectory: String,
+): KomposeProcessResult {
+    val request: TargetEnvironmentRequest =
+        settings
+            ?.getEnvironmentConfigurationProvider()
+            ?.environmentConfiguration
+            ?.createEnvironmentRequest(null)
+            ?: LocalTargetEnvironmentRequest()
+
+    val commandLine = TargetedCommandLineBuilder(request).apply {
+        setExePath(exe)
+        addParameters(args.asList())
+        setWorkingDirectory(workingDirectory)
+    }
+
+    val environment = request.prepareEnvironment(TargetProgressIndicator.EMPTY)
+
+    val result = try {
+        val process = try {
+            environment.createProcess(
+                commandLine.build(),
+                EmptyProgressIndicator(),
+            )
+        } catch (e: Exception) {
+            throw ExternalSystemException("failed to create process $exe [${args.joinToString(", ") { "'$it'" }}]: ${e.message}")
+        }
+
+        lateinit var stdoutBytes: ByteArray
+        lateinit var stderrBytes: ByteArray
+
+        val stdoutReader = Thread {
+            stdoutBytes = readLines(process.inputStream, stdout)
+        }.apply { start() }
+        val stderrReader = Thread {
+            stderrBytes = readLines(process.errorStream, stderr)
+        }.apply { start() }
+
+        val exitCode = process.waitFor()
+
+        stdoutReader.join()
+        stderrReader.join()
+
+        KomposeProcessResult(
+            exitCode,
+            stdoutBytes,
+            stderrBytes,
+        )
+    } finally {
+        environment.shutdown()
     }
 
     if (result.exitCode == 0)
