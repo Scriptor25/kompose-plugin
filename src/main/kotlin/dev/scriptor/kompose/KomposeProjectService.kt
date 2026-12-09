@@ -3,12 +3,14 @@ package dev.scriptor.kompose
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.externalSystem.model.ExternalSystemException
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.platform.util.progress.reportRawProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.file.Path
 
 @Service(Service.Level.PROJECT)
 class KomposeProjectService(
@@ -16,7 +18,8 @@ class KomposeProjectService(
     private val scope: CoroutineScope,
 ) {
     fun resolve() {
-        val projectPath = project.basePath ?: return
+        val basePath = project.basePath ?: return
+        val projectPath = Path.of(basePath).asEelPath().toString()
 
         val request = createTargetEnvironmentRequest(project)
 
