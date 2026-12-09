@@ -31,13 +31,13 @@ class KomposeTaskManager : ExternalSystemTaskManager<ExternalSystemExecutionSett
     private fun executeTask(
         projectPath: String,
         id: ExternalSystemTaskId,
+        settings: ExternalSystemExecutionSettings,
         listener: ExternalSystemTaskNotificationListener,
         taskName: String,
     ) {
         val task = KomposeTask.valueOf(taskName)
 
         listener.onStart(projectPath, id)
-
         listener.onStatusChange(
             ExternalSystemTaskNotificationEvent(
                 id,
@@ -45,7 +45,10 @@ class KomposeTaskManager : ExternalSystemTaskManager<ExternalSystemExecutionSett
             ),
         )
 
-        process(
+        val request = createTargetEnvironmentRequest(settings)
+
+        targetProcess(
+            request,
             "kompose",
             *argsFor(task),
             stdout = {
@@ -83,6 +86,7 @@ class KomposeTaskManager : ExternalSystemTaskManager<ExternalSystemExecutionSett
                 executeTask(
                     projectPath,
                     id,
+                    settings,
                     listener,
                     taskName,
                 )
