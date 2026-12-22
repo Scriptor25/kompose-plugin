@@ -195,7 +195,7 @@ data class KomposeSourceSet(
             )
         }
 
-        dependencies.compile.modules
+        dependencies.common.modules
             .forEach {
                 val nodes = moduleNodes[it]
                     ?: throw ExternalSystemException("Kompose module '$id' depends on unknown module '$it'")
@@ -205,6 +205,35 @@ data class KomposeSourceSet(
                         ownerNode,
                         node,
                         DependencyScope.COMPILE,
+                    )
+                }
+            }
+
+        dependencies.common.maven
+            .forEach {
+                addDependency(
+                    ownerNode,
+                    addLibrary(
+                        owner,
+                        projectPath,
+                        projectNode,
+                        libraryNodes,
+                        it,
+                    ),
+                    DependencyScope.COMPILE,
+                )
+            }
+
+        dependencies.compile.modules
+            .forEach {
+                val nodes = moduleNodes[it]
+                    ?: throw ExternalSystemException("Kompose module '$id' depends on unknown module '$it'")
+
+                nodes.forEach { (_, node) ->
+                    addDependency(
+                        ownerNode,
+                        node,
+                        DependencyScope.PROVIDED,
                     )
                 }
             }
@@ -220,7 +249,7 @@ data class KomposeSourceSet(
                         libraryNodes,
                         it,
                     ),
-                    DependencyScope.COMPILE,
+                    DependencyScope.PROVIDED,
                 )
             }
 
