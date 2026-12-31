@@ -29,8 +29,9 @@ val KomposeSystemId = ProjectSystemId(
 object KomposeDataKey {
     const val KEY = "KEY"
     const val TARGET_PLATFORM = "TARGET_PLATFORM"
-    const val LANGUAGE_LEVEL = "LANGUAGE_LEVEL"
-    const val API_LEVEL = "API_LEVEL"
+    const val KOTLIN_HOME = "KOTLIN_HOME"
+    const val LANGUAGE_VERSION = "LANGUAGE_VERSION"
+    const val API_VERSION = "API_VERSION"
     const val ADDITIONAL_ARGUMENTS = "ADDITIONAL_ARGUMENTS"
 }
 

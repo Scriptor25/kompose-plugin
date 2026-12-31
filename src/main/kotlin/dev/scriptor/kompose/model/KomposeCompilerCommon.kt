@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 data class KomposeCompilerCommon(
     @SerialName("kotlin_home")
     val kotlinHome: String? = null,
+    @SerialName("kotlin_version")
+    val kotlinVersion: String? = null,
     @SerialName("api_version")
     val apiVersion: String? = null,
     @SerialName("language_version")

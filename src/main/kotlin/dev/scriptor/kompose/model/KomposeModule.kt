@@ -101,19 +101,16 @@ data class KomposeModule(
         moduleNodes: Map<String, Map<String, DataNode<ModuleData>>>,
         libraryNodes: MutableMap<String, DataNode<LibraryData>>
     ) {
-        val sourceSetNodes = moduleNodes[id]
-            ?: return
+        val sourceSetNodes = moduleNodes.getValue(id)
 
         sourceSets.forEach { (key, value) ->
-            val moduleNode = sourceSetNodes[key]
-                ?: error("invalid source set '$key'")
+            val moduleNode = sourceSetNodes.getValue(key)
 
             value.addDependencies(
                 owner,
                 projectPath,
                 projectNode,
                 moduleNodes,
-                sourceSetNodes,
                 libraryNodes,
                 moduleNode,
             )
