@@ -1,7 +1,6 @@
 package dev.scriptor.kompose.model
 
 import com.intellij.openapi.externalSystem.model.DataNode
-import com.intellij.openapi.externalSystem.model.ExternalSystemException
 import com.intellij.openapi.externalSystem.model.ProjectKeys
 import com.intellij.openapi.externalSystem.model.ProjectSystemId
 import com.intellij.openapi.externalSystem.model.project.*
@@ -18,7 +17,6 @@ data class KomposeSourceSet(
     val build: String,
     val dependencies: KomposeSourceSetDependencies,
     val compiler: KomposeCompiler,
-    val include: Set<String> = emptySet(),
     val test: Boolean = false,
 ) {
     companion object {
@@ -60,14 +58,10 @@ data class KomposeSourceSet(
                 externalName = id
                 moduleName = id
 
-                val extra = buildList {
+                val args = buildList {
                     addAll(compiler.common.extra)
                     addAll(compiler.data.extra)
 
-                    if (compiler.common.kotlinHome != null) {
-                        add("-kotlin-home")
-                        add(compiler.common.kotlinHome)
-                    }
                     for (entry in compiler.common.optIn) {
                         add("-opt-in")
                         add(entry)
@@ -132,25 +126,21 @@ data class KomposeSourceSet(
                                 add("-Xjvm-enable-preview")
                             }
                         }
-
-                        is KomposeCompilerData.Js -> TODO()
-                        is KomposeCompilerData.Native -> TODO()
                     }
                 }
 
                 val targetPlatform = when (compiler.data) {
                     is KomposeCompilerData.Jvm -> "jvm:${compiler.data.target ?: "default"}"
-                    is KomposeCompilerData.Js -> TODO()
-                    is KomposeCompilerData.Native -> TODO()
                 }
 
                 setProperty(KomposeDataKey.KEY, KEY)
                 setProperty(KomposeDataKey.TARGET_PLATFORM, targetPlatform)
-                setProperty(KomposeDataKey.LANGUAGE_LEVEL, compiler.common.languageVersion)
-                setProperty(KomposeDataKey.API_LEVEL, compiler.common.apiVersion)
+                setProperty(KomposeDataKey.KOTLIN_HOME, compiler.common.kotlinHome)
+                setProperty(KomposeDataKey.LANGUAGE_VERSION, compiler.common.languageVersion)
+                setProperty(KomposeDataKey.API_VERSION, compiler.common.apiVersion)
                 setProperty(
                     KomposeDataKey.ADDITIONAL_ARGUMENTS,
-                    if (extra.isNotEmpty()) extra.joinToString("\" \"", "\"", "\"") else null,
+                    if (args.isNotEmpty()) args.joinToString("\" \"", "\"", "\"") else null,
                 )
 
                 val classes = build / "classes"
@@ -167,8 +157,17 @@ data class KomposeSourceSet(
                 owner,
                 source.toString(),
             ).apply {
-                storePath(ExternalSystemSourceType.SOURCE, kotlin.toString())
-                storePath(ExternalSystemSourceType.RESOURCE, resources.toString())
+                when {
+                    test -> {
+                        storePath(ExternalSystemSourceType.TEST, kotlin.toString())
+                        storePath(ExternalSystemSourceType.TEST_RESOURCE, resources.toString())
+                    }
+
+                    else -> {
+                        storePath(ExternalSystemSourceType.SOURCE, kotlin.toString())
+                        storePath(ExternalSystemSourceType.RESOURCE, resources.toString())
+                    }
+                }
             },
         )
 
@@ -180,25 +179,12 @@ data class KomposeSourceSet(
         projectPath: String,
         projectNode: DataNode<ProjectData>,
         moduleNodes: Map<String, Map<String, DataNode<ModuleData>>>,
-        sourceSetNodes: Map<String, DataNode<ModuleData>>,
         libraryNodes: MutableMap<String, DataNode<LibraryData>>,
         ownerNode: DataNode<ModuleData>,
     ) {
-        include.forEach {
-            val nodes = sourceSetNodes[it]
-                ?: throw ExternalSystemException("Kompose source set '$id' depends on unknown source set '$it'")
-
-            addDependency(
-                ownerNode,
-                nodes,
-                DependencyScope.COMPILE,
-            )
-        }
-
         dependencies.common.modules
             .forEach {
-                val nodes = moduleNodes[it]
-                    ?: throw ExternalSystemException("Kompose module '$id' depends on unknown module '$it'")
+                val nodes = moduleNodes.getValue(it)
 
                 nodes.forEach { (_, node) ->
                     addDependency(
@@ -226,8 +212,7 @@ data class KomposeSourceSet(
 
         dependencies.compile.modules
             .forEach {
-                val nodes = moduleNodes[it]
-                    ?: throw ExternalSystemException("Kompose module '$id' depends on unknown module '$it'")
+                val nodes = moduleNodes.getValue(it)
 
                 nodes.forEach { (_, node) ->
                     addDependency(
@@ -255,8 +240,7 @@ data class KomposeSourceSet(
 
         dependencies.runtime.modules
             .forEach {
-                val nodes = moduleNodes[it]
-                    ?: throw ExternalSystemException("Kompose module '$id' depends on unknown module '$it'")
+                val nodes = moduleNodes.getValue(it)
 
                 nodes.forEach { (_, node) ->
                     addDependency(

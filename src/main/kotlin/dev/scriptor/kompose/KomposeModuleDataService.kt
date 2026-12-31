@@ -19,9 +19,7 @@ import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.facet.KotlinFacetType
 import org.jetbrains.kotlin.idea.serialization.updateCompilerArguments
 import org.jetbrains.kotlin.platform.TargetPlatform
-import org.jetbrains.kotlin.platform.js.JsPlatforms
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
-import org.jetbrains.kotlin.platform.konan.NativePlatforms
 
 class KomposeModuleDataService : AbstractProjectDataService<ModuleData, Module>() {
 
@@ -63,24 +61,27 @@ class KomposeModuleDataService : AbstractProjectDataService<ModuleData, Module>(
 
     private fun configure(facet: KotlinFacet, data: ModuleData) {
         val targetPlatformString = data.getProperty(KomposeDataKey.TARGET_PLATFORM)
-        val languageLevelString = data.getProperty(KomposeDataKey.LANGUAGE_LEVEL)
-        val apiLevelString = data.getProperty(KomposeDataKey.API_LEVEL)
+        val kotlinHomeString = data.getProperty(KomposeDataKey.KOTLIN_HOME)
+        val languageVersionString = data.getProperty(KomposeDataKey.LANGUAGE_VERSION)
+        val apiVersionString = data.getProperty(KomposeDataKey.API_VERSION)
         val additionalArgumentsString = data.getProperty(KomposeDataKey.ADDITIONAL_ARGUMENTS)
 
         val settings = facet.configuration.settings
 
         settings.useProjectSettings = false
 
-        if (targetPlatformString != null)
-            settings.targetPlatform = parseTargetPlatform(targetPlatformString)
-        if (languageLevelString != null)
-            settings.languageLevel = LanguageVersion.fromVersionString(languageLevelString)
-        if (apiLevelString != null)
-            settings.apiLevel = LanguageVersion.fromVersionString(apiLevelString)
+        targetPlatformString?.let { settings.targetPlatform = parseTargetPlatform(it) }
+        languageVersionString?.let { settings.languageLevel = LanguageVersion.fromVersionString(it) }
+        apiVersionString?.let { settings.apiLevel = LanguageVersion.fromVersionString(it) }
+
+        settings.updateCompilerArguments {
+            kotlinHomeString?.let { kotlinHome = it }
+            languageVersionString?.let { languageVersion = it }
+            apiVersionString?.let { apiVersion = it }
+        }
 
         settings.compilerSettings = CompilerSettings().apply {
-            if (additionalArgumentsString != null)
-                additionalArguments = additionalArgumentsString
+            additionalArgumentsString?.let { additionalArguments = it }
         }
     }
 
@@ -111,28 +112,12 @@ class KomposeModuleDataService : AbstractProjectDataService<ModuleData, Module>(
                     "24" -> JvmTarget.JVM_24
                     "25" -> JvmTarget.JVM_25
                     "26" -> JvmTarget.JVM_26
-                    "27" -> null
-                    "28" -> null
+                    "27" -> JvmTarget.JVM_27
+                    "28" -> JvmTarget.JVM_28
                     else -> error("unsupported jvm specifier '$spec'")
                 }
 
-                if (jvmTarget == null)
-                    JvmPlatforms.unspecifiedJvmPlatform
-                else
-                    JvmPlatforms.jvmPlatformByTargetVersion(jvmTarget)
-            }
-
-            "js" -> {
-                if (spec != "default")
-                    error("unsupported js specifier '$spec'")
-
-                JsPlatforms.defaultJsPlatform
-            }
-
-            "native" -> {
-                val names = spec.split('+')
-
-                NativePlatforms.nativePlatformByTargetNames(names)
+                JvmPlatforms.jvmPlatformByTargetVersion(jvmTarget)
             }
 
             else -> error("unsupported platform class '$cls'")
